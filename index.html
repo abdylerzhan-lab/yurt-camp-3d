@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Юрточный кемпинг — 3D</title>
+<meta name="claude:search" content="Интерактивная 3D-модель юрточного кемпинга: десять юрт на деревянных платформах, тропинки, костровая зона с гирляндами, парковка и забор. Модель можно вращать, приближать и переключать готовые виды кнопками, а также снять покрытие юрт, чтобы заглянуть внутрь. Похоже на просмотрщик архитектурного проекта.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;700;800&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#dfe9f1,#16202a);--ground:light-dark(#e9e4d6,#1c2219);--panel:light-dark(rgba(255,255,255,.86),rgba(24,30,36,.86));--ink:light-dark(#2b2118,#f2ece3);--muted:light-dark(#6d6256,#b9ae9f);--acc:#b5482e;--line:light-dark(rgba(43,33,24,.14),rgba(242,236,227,.16))}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0}
+body{background:linear-gradient(var(--bg),var(--bg) 55%,var(--ground));color:var(--ink);font:16px/1.4 Manrope,"Segoe UI",system-ui,sans-serif;overflow:hidden}
+model-viewer{position:fixed;inset:0;width:100%;height:100%;--poster-color:transparent;background:transparent}
+.top{position:fixed;left:0;right:0;top:0;padding:calc(env(safe-area-inset-top,0px) + 12px) 14px 0;display:flex;justify-content:space-between;align-items:flex-start;gap:10px;pointer-events:none}
+.card{background:var(--panel);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border:1px solid var(--line);border-radius:14px;pointer-events:auto}
+.title{padding:10px 14px}
+h1{margin:0;font-size:clamp(18px,4.4vw,26px);line-height:1.1;font-weight:800}
+.title p{margin:3px 0 0;font-size:13px;color:var(--muted)}
+#roof{font:700 14px Manrope,system-ui,sans-serif;color:var(--ink);padding:0 14px;min-height:44px;cursor:pointer}
+#roof[aria-pressed=true]{background:var(--acc);color:#fff;border-color:var(--acc)}
+.views{position:fixed;left:0;right:0;bottom:0;padding:10px 14px calc(env(safe-area-inset-bottom,0px) + 14px);display:flex;gap:8px;overflow-x:auto;scrollbar-width:none}
+.views::-webkit-scrollbar{display:none}
+.views button{flex:none;font:700 14px Manrope,system-ui,sans-serif;color:var(--ink);padding:0 16px;min-height:44px;cursor:pointer}
+.views button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+button:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+#load{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);padding:12px 18px;font-size:14px;color:var(--muted)}
+.hint{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom,0px) + 76px);transform:translateX(-50%);padding:7px 14px;font-size:13px;color:var(--muted);white-space:nowrap;transition:opacity .6s}
+@media(prefers-reduced-motion:reduce){.hint{transition:none}}
+</style>
+</head>
+<body>
+<model-viewer id="mv" src="camp.glb" alt="3D-модель юрточного кемпинга на 10 юрт"
+  camera-controls touch-action="none" interaction-prompt="none"
+  shadow-intensity="0.9" shadow-softness="0.9" exposure="1.05" environment-image="neutral"
+  camera-orbit="34deg 61deg 72m" camera-target="0m 0m -2m" field-of-view="38deg"
+  min-camera-orbit="auto 0deg 3m" max-camera-orbit="auto 89deg 140m"
+  interpolation-decay="120"></model-viewer>
+
+<div class="top">
+  <div class="card title"><h1>Юрточный кемпинг</h1><p>10 юрт · участок 40 × 50 м</p></div>
+  <button id="roof" class="card" aria-pressed="false">Снять крыши</button>
+</div>
+<div id="load" class="card">Загружаю модель…</div>
+<div id="hint" class="card hint">Крутите пальцем, щипок — приблизить</div>
+<nav class="views" id="views" aria-label="Виды"></nav>
+
+<script type="module" src="https://unpkg.com/@google/model-viewer@4.0.0/dist/model-viewer.min.js"></script>
+<script type="module">
+{
+  const mv = document.getElementById('mv');
+  // Виды пересчитаны из камер рендеров в Blender (оси glTF: x, вверх, к зрителю)
+  const views = [
+    { n: 'Общий вид', o: '34deg 61deg 72m', t: '0m 0m -2m' },
+    { n: 'Сверху', o: '0deg 0.5deg 70m', t: '0m 0m 0m' },
+    { n: 'С земли', o: '-18deg 82deg 30m', t: '-5m 2m -4m' },
+    { n: 'У костра', o: '27deg 85deg 22m', t: '0m 2.5m -6m' },
+    { n: 'Юрта изнутри', o: '31deg 40deg 13m', t: '15m 1.2m 9m', roof: true }
+  ];
+  const nav = document.getElementById('views');
+  nav.innerHTML = views.map((v, i) => `<button class="card" data-i="${i}" aria-pressed="${i === 0}">${v.n}</button>`).join('');
+
+  const roofBtn = document.getElementById('roof');
+  const cover = ['Войлок стены', 'Войлок крыши', 'Лента крыши', 'Лента орнамент', 'Аркан'];
+  let saved = null;
+  function setRoof(off) {
+    roofBtn.setAttribute('aria-pressed', off);
+    roofBtn.textContent = off ? 'Вернуть крыши' : 'Снять крыши';
+    if (!mv.model) return;
+    for (const m of mv.model.materials) {
+      if (!cover.includes(m.name)) continue;
+      const pbr = m.pbrMetallicRoughness;
+      saved ??= {};
+      saved[m.name] ??= [...pbr.baseColorFactor];
+      const c = saved[m.name];
+      m.setAlphaMode(off ? 'BLEND' : 'OPAQUE');
+      pbr.setBaseColorFactor([c[0], c[1], c[2], off ? 0 : c[3]]);
+    }
+  }
+  roofBtn.addEventListener('click', () => setRoof(roofBtn.getAttribute('aria-pressed') !== 'true'));
+
+  nav.addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b) return;
+    const v = views[+b.dataset.i];
+    nav.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x === b));
+    mv.cameraTarget = v.t; mv.cameraOrbit = v.o;
+    if (v.roof) setRoof(true);
+  });
+
+  mv.addEventListener('progress', e => {
+    const l = document.getElementById('load'); if (l) l.textContent = `Загружаю модель… ${Math.round(e.detail.totalProgress * 100)}%`;
+  });
+  mv.addEventListener('load', () => {
+    document.getElementById('load')?.remove();
+    setTimeout(() => { const h = document.getElementById('hint'); h.style.opacity = 0; }, 5000);
+  });
+  mv.addEventListener('error', () => { document.getElementById('load').textContent = 'Не удалось загрузить модель'; });
+}
+</script>
+</body>
+</html>
