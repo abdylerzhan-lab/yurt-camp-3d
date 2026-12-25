@@ -19,7 +19,11 @@ model-viewer{position:fixed;inset:0;width:100%;height:100%;--poster-color:transp
 .title{padding:10px 14px}
 h1{margin:0;font-size:clamp(18px,4.4vw,26px);line-height:1.1;font-weight:800}
 .title p{margin:3px 0 0;font-size:13px;color:var(--muted)}
-#roof{font:700 14px Manrope,system-ui,sans-serif;color:var(--ink);padding:0 14px;min-height:44px;cursor:pointer}
+body{transition:background .8s}body.night .card:not([aria-pressed=true]){background:rgba(16,22,38,.82);color:#f2ece3;border-color:rgba(255,255,255,.14)}body.night .title p{color:#b9ae9f}body.night #roof:not([aria-pressed=true]){color:#f2ece3}
+body.night{background:linear-gradient(#070b1a,#14203a 55%,#0d1410)}
+.btns{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}
+#night,#roof{font:700 14px Manrope,system-ui,sans-serif;color:var(--ink);padding:0 14px;min-height:44px;cursor:pointer}
+#night[aria-pressed=true]{background:#1f2a4d;color:#ffd27a;border-color:#1f2a4d}
 #roof[aria-pressed=true]{background:var(--acc);color:#fff;border-color:var(--acc)}
 .views{position:fixed;left:0;right:0;bottom:0;padding:10px 14px calc(env(safe-area-inset-bottom,0px) + 14px);display:flex;gap:8px;overflow-x:auto;scrollbar-width:none}
 .views::-webkit-scrollbar{display:none}
@@ -41,7 +45,7 @@ button:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
 
 <div class="top">
   <div class="card title"><h1>Юрточный кемпинг</h1><p>10 юрт · участок 40 × 50 м</p></div>
-  <button id="roof" class="card" aria-pressed="false">Снять крыши</button>
+  <div class="btns"><button id="night" class="card" aria-pressed="false">Вечер</button><button id="roof" class="card" aria-pressed="false">Снять крыши</button></div>
 </div>
 <div id="load" class="card">Загружаю модель…</div>
 <div id="hint" class="card hint">Крутите пальцем, щипок — приблизить</div>
@@ -81,12 +85,31 @@ button:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
   }
   roofBtn.addEventListener('click', () => setRoof(roofBtn.getAttribute('aria-pressed') !== 'true'));
 
+  // Вечер: темнее свет, светятся лампочки гирлянд, костёр и юрты изнутри
+  const nightBtn = document.getElementById('night');
+  const glow = { 'Лампочка': [[1, .7, .25], 9], 'Огонь': [[1, .4, .06], 10], 'Войлок стены': [[1, .6, .28], 2.2], 'Лента орнамент': [[1, .5, .2], 1.2] };
+  function setNight(on) {
+    nightBtn.setAttribute('aria-pressed', on);
+    nightBtn.textContent = on ? 'День' : 'Вечер';
+    document.body.classList.toggle('night', on);
+    mv.exposure = on ? 0.2 : 1.05;
+    mv.shadowIntensity = on ? 0.3 : 0.9;
+    if (!mv.model) return;
+    for (const m of mv.model.materials) {
+      const g = glow[m.name]; if (!g) continue;
+      m.setEmissiveFactor(on ? g[0] : [0, 0, 0]);
+      if (m.setEmissiveStrength) m.setEmissiveStrength(on ? g[1] : 1);
+    }
+  }
+  nightBtn.addEventListener('click', () => setNight(nightBtn.getAttribute('aria-pressed') !== 'true'));
+
   nav.addEventListener('click', e => {
     const b = e.target.closest('button'); if (!b) return;
     const v = views[+b.dataset.i];
     nav.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x === b));
     mv.cameraTarget = v.t; mv.cameraOrbit = v.o;
     if (v.roof) setRoof(true);
+    if (v.night) setNight(true);
   });
 
   mv.addEventListener('progress', e => {
